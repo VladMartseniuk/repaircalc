@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RepairCalc — розрахунок матеріалів</title>
+<style>
+  :root{--bg:#f4f5f7;--card:#fff;--line:#c9ced6;--text:#1d2330;--muted:#5b6475;--accent:#257de0;--err:#b3261e}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,Segoe UI,Arial,sans-serif}
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:12px 20px}
+  header h1{margin:0;font-size:20px}
+  nav{display:flex;gap:6px;padding:12px 20px 0}
+  nav button{border:1px solid var(--line);background:#e9ecf1;padding:7px 14px;border-radius:6px 6px 0 0;cursor:pointer;font:inherit}
+  nav button.on{background:var(--card);font-weight:600;border-bottom-color:var(--card)}
+  main{padding:0 20px 24px}
+  section{display:none;background:var(--card);border:1px solid var(--line);padding:16px;border-radius:0 8px 8px 8px}
+  section.on{display:block}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+  fieldset{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:0}
+  legend{font-weight:600;padding:0 6px}
+  label{display:block;color:var(--muted);font-size:13px;margin-top:8px}
+  input,select{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;background:#fff}
+  .row{display:flex;gap:8px}.row>*{flex:1}
+  .mat{border-top:1px dashed var(--line);margin-top:10px;padding-top:6px}
+  .mat>b{display:flex;gap:8px;align-items:center}.mat>b input{width:auto}
+  button.act{background:var(--accent);color:#fff;border:0;border-radius:6px;padding:9px 18px;font:inherit;font-weight:600;cursor:pointer;margin:12px 8px 0 0}
+  button.sec{background:#fff;color:var(--text);border:1px solid var(--line)}
+  button.mini{padding:3px 9px;margin:0;font-size:13px}
+  table{border-collapse:collapse;width:100%;margin-top:8px}
+  th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;font-size:14px}
+  th{background:#eef1f5}
+  .num{text-align:right;white-space:nowrap}
+  .expl{color:var(--muted);font-size:13px}
+  .err{background:#fdecea;border:1px solid #f1b8b3;color:var(--err);padding:8px 12px;border-radius:6px;margin-top:12px}
+  #ops select{min-width:96px}
+  .ok{color:#1b6e3c}.muted{color:var(--muted)}
+</style>
+</head>
+<body>
+<header><h1>RepairCalc — розрахунок матеріалів для ремонту</h1></header>
+<nav>
+  <button class="on" data-tab="calc">Розрахунок</button>
+  <button data-tab="mats">Довідник матеріалів</button>
+  <button data-tab="saved">Збережені розрахунки</button>
+</nav>
+<main>
+<section id="calc" class="on">
+  <div class="grid">
+    <fieldset><legend>Приміщення</legend>
+      <label>Довжина, м<input id="len" value="4.0"></label>
+      <label>Ширина, м<input id="wid" value="3.0"></label>
+      <label>Висота стелі, м<input id="hei" value="2.7"></label>
+      <label>Отвори</label>
+      <table id="ops"><thead><tr><th>Тип</th><th>Ширина, м</th><th>Висота, м</th><th></th></tr></thead><tbody></tbody></table>
+      <button class="act sec mini" id="addop" type="button">+ Додати отвір</button>
+    </fieldset>
+    <fieldset><legend>Матеріали</legend>
+      <div class="mat" data-kind="tile"><b><input type="checkbox" checked> Плитка</b>
+        <select class="mid"></select>
+        <div class="row"><label>Поверхня<select class="surface"><option value="floor">підлога</option><option value="walls">стіни</option></select></label>
+        <label>Укладання<select class="layout"><option value="straight">пряме</option><option value="diagonal">діагональне</option></select></label>
+        <label>Запас, %<input class="waste" placeholder="за замовч."></label></div></div>
+      <div class="mat" data-kind="paint"><b><input type="checkbox" checked> Фарба</b>
+        <select class="mid"></select>
+        <div class="row"><label>Шарів<input class="layers" value="2"></label>
+        <label>Запас, %<input class="waste" placeholder="за замовч."></label></div></div>
+      <div class="mat" data-kind="wallpaper"><b><input type="checkbox" checked> Шпалери</b>
+        <select class="mid"></select></div>
+      <div class="mat" data-kind="laminate"><b><input type="checkbox" checked> Ламінат</b>
+        <select class="mid"></select>
+        <div class="row"><label>Укладання<select class="layout"><option value="straight">пряме</option><option value="diagonal">діагональне</option></select></label>
+        <label>Запас, %<input class="waste" placeholder="за замовч."></label></div></div>
+      <button class="act" id="calcbtn" type="button">Розрахувати</button>
+      <button class="act sec" id="savebtn" type="button">Зберегти</button>
+    </fieldset>
+  </div>
+  <div id="msg"></div>
+  <div id="result"></div>
+</section>
+<section id="mats">
+<fieldset id="addmat"><legend>Додати матеріал</legend>
+<div class="row"><div><label>Тип<select id="nkind"></select></label></div>
+<div style="flex:2"><label>Назва<input id="nname" placeholder="Наприклад: Плитка 600×600"></label></div>
+<div><label>Ціна, грн (необов'язково)<input id="nprice" placeholder="1200,00"></label></div></div>
+<div class="row" id="nspec"></div>
+<button class="act" id="nadd" type="button">Додати до довідника</button><div id="nmsg"></div></fieldset>
+<table id="mtable"><thead><tr><th>№</th><th>Тип</th><th>Назва</th><th>Ціна, грн</th><th>Характеристики</th></tr></thead><tbody></tbody></table></section>
+<section id="saved"><table id="stable"><thead><tr><th>№</th><th>Дата</th><th>Разом, грн</th><th></th></tr></thead><tbody></tbody></table></section>
+</main>
+<script>
+const KIND_NAME={tile:"Плитка",paint:"Фарба",wallpaper:"Шпалери",laminate:"Ламінат"};
+const UNIT={tile:"коробок",paint:"банок",wallpaper:"рулонів",laminate:"упаковок"};
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const money=k=>k==null?"—":(k/100).toLocaleString("uk-UA",{minimumFractionDigits:2,maximumFractionDigits:2});
+const comma=v=>String(v).replace(".",",");
+let lastRequest=null, lastResult=null;
+
+async function api(path,opts){
+  const r=await fetch(path,opts); const data=await r.json();
+  if(!r.ok) throw data.error||{message:"Помилка сервера"};
+  return data;
+}
+function showError(e){ $("#msg").innerHTML=`<div class="err"><b>${e.code||"Помилка"}</b>: ${e.message}${e.field?` <span class="muted">(${e.field})</span>`:""}</div>`; }
+
+function addOpening(kind="door",w="0.9",h="2.1"){
+  const tr=document.createElement("tr");
+  tr.innerHTML=`<td><select><option value="door">двері</option><option value="window">вікно</option></select></td>
+  <td><input value="${w}"></td><td><input value="${h}"></td><td><button class="act sec mini" type="button">×</button></td>`;
+  $("select",tr).value=kind; $("button",tr).onclick=()=>tr.remove(); $("#ops tbody").append(tr);
+}
+$("#addop").onclick=()=>addOpening("window","1.0","1.0");
+
+function buildRequest(){
+  const room={length_m:$("#len").value.trim(),width_m:$("#wid").value.trim(),height_m:$("#hei").value.trim(),
+    openings:$$("#ops tbody tr").map(tr=>{const c=$$("select,input",tr);return {kind:c[0].value,width_m:c[1].value.trim(),height_m:c[2].value.trim()};})};
+  const items=[];
+  for(const box of $$(".mat")){
+    if(!$("input[type=checkbox]",box).checked) continue;
+    const kind=box.dataset.kind, it={kind,material_id:Number($(".mid",box).value)};
+    const s=$(".surface",box),l=$(".layout",box),w=$(".waste",box),y=$(".layers",box);
+    if(s) it.surface=s.value; if(l) it.layout=l.value;
+    if(w&&w.value.trim()) it.waste_percent=w.value.trim();
+    if(y) it.layers=Number(y.value);
+    items.push(it);
+  }
+  return {room,items};
+}
+
+function renderResult(res){
+  const g=res.room;
+  const rows=res.items.map(i=>{
+    const q=i.quantity;
+    const amount=q.pieces!==undefined?`${q.pieces} шт.`:q.liters!==undefined?`${comma(q.liters)} л`:q.strips!==undefined?`${q.strips} смуг`:`${comma(q.area_m2)} м²`;
+    return `<tr><td>${KIND_NAME[i.kind]}</td><td>${amount}</td><td>${q.packs} ${UNIT[i.kind]}</td><td class="num">${money(i.cost_kop)}</td><td class="expl">${i.explanation}</td></tr>`;
+  }).join("");
+  $("#result").innerHTML=`<h3>Результат <span class="muted">(підлога ${comma(g.floor_area_m2)} м², стіни ${comma(g.wall_area_m2)} м²)</span></h3>
+  <table><thead><tr><th>Матеріал</th><th>Кількість</th><th>Купити</th><th>Вартість, грн</th><th>Пояснення</th></tr></thead><tbody>${rows}
+  <tr><td colspan="3"><b>Разом</b></td><td class="num"><b>${money(res.total_kop)}</b></td><td class="expl">${res.prices_complete?"":"не для всіх позицій задано ціну"}</td></tr></tbody></table>`;
+}
+
+$("#calcbtn").onclick=async()=>{
+  $("#msg").innerHTML=""; lastRequest=buildRequest();
+  try{ lastResult=await api("/api/calculate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(lastRequest)}); renderResult(lastResult); }
+  catch(e){ $("#result").innerHTML=""; lastResult=null; showError(e); }
+};
+$("#savebtn").onclick=async()=>{
+  $("#msg").innerHTML=""; lastRequest=buildRequest();
+  try{ const r=await api("/api/calculations",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(lastRequest)});
+    renderResult(r); $("#msg").innerHTML=`<p class="ok">Розрахунок збережено під номером ${r.id}.</p>`; loadSaved(); }
+  catch(e){ showError(e); }
+};
+
+async function loadMaterials(){
+  const list=await api("/api/materials");
+  for(const sel of $$(".mid")){ const kind=sel.closest(".mat").dataset.kind;
+    sel.innerHTML=list.filter(m=>m.kind===kind).map(m=>`<option value="${m.id}">${m.name}</option>`).join(""); }
+  $("#mtable tbody").innerHTML=list.map(m=>`<tr><td>${m.id}</td><td>${KIND_NAME[m.kind]}</td><td>${m.name}</td><td class="num">${money(m.price_kop)}</td><td class="expl">${Object.entries(m.spec).map(([k,v])=>k+"="+v).join(", ")}</td></tr>`).join("");
+}
+async function loadSaved(){
+  const list=await api("/api/calculations");
+  $("#stable tbody").innerHTML=list.length?list.map(c=>`<tr><td>${c.id}</td><td>${c.created_at.replace("T"," ").slice(0,19)}</td><td class="num">${money(c.total_kop)}</td><td><button class="act sec mini" data-id="${c.id}" type="button">Відкрити</button></td></tr>`).join(""):`<tr><td colspan="4" class="muted">Збережених розрахунків ще немає</td></tr>`;
+  $$("#stable button").forEach(b=>b.onclick=async()=>{ const c=await api("/api/calculations/"+b.dataset.id);
+    switchTab("calc"); $("#msg").innerHTML=`<p class="muted">Розрахунок №${c.id} від ${c.created_at}</p>`; renderResult(c.result); });
+}
+function switchTab(id){ $$("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===id)); $$("section").forEach(s=>s.classList.toggle("on",s.id===id)); }
+$$("nav button").forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
+
+
+const SPEC_FIELDS={
+ tile:[["length_mm","Довжина, мм","300"],["width_mm","Ширина, мм","300"],["joint_mm","Шов, мм","3"],["pcs_per_box","Штук у коробці","11"]],
+ paint:[["coverage_ml_m2","Витрата, мл/м² за шар","100"],["can_volume_ml","Об'єм банки, мл","2500"]],
+ wallpaper:[["roll_width_mm","Ширина рулону, мм","530"],["roll_length_mm","Довжина рулону, мм","10050"],["repeat_mm","Рапорт, мм (0 — без)","0"],["trim_mm","Припуск, мм","100"]],
+ laminate:[["pack_area_cm2","Площа упаковки, см²","24000"]]};
+function renderSpecFields(){
+  const k=$("#nkind").value;
+  $("#nspec").innerHTML=SPEC_FIELDS[k].map(([f,t,d])=>`<div><label>${t}<input data-f="${f}" value="${d}"></label></div>`).join("");
+}
+$("#nkind").innerHTML=Object.entries(KIND_NAME).map(([k,n])=>`<option value="${k}">${n}</option>`).join("");
+$("#nkind").onchange=renderSpecFields; renderSpecFields();
+$("#nadd").onclick=async()=>{
+  const spec={}; for(const i of $$("#nspec input")) spec[i.dataset.f]=Number(i.value.replace(",","."));
+  const body={kind:$("#nkind").value,name:$("#nname").value.trim(),spec};
+  const pr=$("#nprice").value.trim().replace(",",".").replace(/\s/g,"");
+  if(pr!=="") body.price_kop=Math.round(Number(pr)*100);
+  try{ const m=await api("/api/materials",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+    $("#nmsg").innerHTML=`<p class="ok">Матеріал додано під номером ${m.id}.</p>`; $("#nname").value=""; $("#nprice").value=""; await loadMaterials(); }
+  catch(e){ $("#nmsg").innerHTML=`<div class="err"><b>${e.code||"Помилка"}</b>: ${e.message}${e.field?` <span class="muted">(${e.field})</span>`:""}</div>`; }
+};
+addOpening("door","0.9","2.1"); addOpening("window","1.4","1.4");
+loadMaterials().then(()=>$("#calcbtn").click()); loadSaved();
+</script>
+</body>
+</html>
