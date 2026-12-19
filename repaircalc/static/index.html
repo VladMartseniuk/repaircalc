@@ -85,6 +85,7 @@
 <div><label>Ціна, грн (необов'язково)<input id="nprice" placeholder="1200,00"></label></div></div>
 <div class="row" id="nspec"></div>
 <button class="act" id="nadd" type="button">Додати до довідника</button><div id="nmsg"></div></fieldset>
+<div class="row" style="max-width:320px;margin-top:12px"><label>Фільтр за типом<select id="mfilter"></select></label></div>
 <table id="mtable"><thead><tr><th>№</th><th>Тип</th><th>Назва</th><th>Ціна, грн</th><th>Характеристики</th></tr></thead><tbody></tbody></table></section>
 <section id="saved"><table id="stable"><thead><tr><th>№</th><th>Дата</th><th>Разом, грн</th><th></th></tr></thead><tbody></tbody></table></section>
 </main>
@@ -151,17 +152,34 @@ $("#savebtn").onclick=async()=>{
   catch(e){ showError(e); }
 };
 
+let allMats=[];
+$("#mfilter").innerHTML='<option value="">Усі типи</option>'+Object.entries(KIND_NAME).map(([k,n])=>`<option value="${k}">${n}</option>`).join("");
+$("#mfilter").onchange=()=>loadMaterials();
+function fillRequest(inp){
+  const r=inp.room||{};
+  $("#len").value=r.length_m; $("#wid").value=r.width_m; $("#hei").value=r.height_m;
+  $("#ops tbody").innerHTML=""; (r.openings||[]).forEach(o=>addOpening(o.kind,o.width_m,o.height_m));
+  for(const box of $$(".mat")){
+    const it=(inp.items||[]).find(x=>x.kind===box.dataset.kind);
+    $("input[type=checkbox]",box).checked=!!it; if(!it) continue;
+    if(it.material_id!=null) $(".mid",box).value=String(it.material_id);
+    const set=(c,v)=>{const e=$(c,box); if(e) e.value=(v==null?"":v);};
+    set(".surface",it.surface); set(".layout",it.layout); set(".waste",it.waste_percent); set(".layers",it.layers);
+  }
+}
+const localDate=d=>{const t=new Date(d); return isNaN(t)?d:t.toLocaleString("uk-UA");};
 async function loadMaterials(){
   const list=await api("/api/materials");
   for(const sel of $$(".mid")){ const kind=sel.closest(".mat").dataset.kind;
     sel.innerHTML=list.filter(m=>m.kind===kind).map(m=>`<option value="${m.id}">${m.name}</option>`).join(""); }
-  $("#mtable tbody").innerHTML=list.map(m=>`<tr><td>${m.id}</td><td>${KIND_NAME[m.kind]}</td><td>${m.name}</td><td class="num">${money(m.price_kop)}</td><td class="expl">${Object.entries(m.spec).map(([k,v])=>k+"="+v).join(", ")}</td></tr>`).join("");
+  const f=$("#mfilter").value; allMats=list;
+  $("#mtable tbody").innerHTML=list.filter(m=>!f||m.kind===f).map(m=>`<tr><td>${m.id}</td><td>${KIND_NAME[m.kind]}</td><td>${m.name}</td><td class="num">${money(m.price_kop)}</td><td class="expl">${Object.entries(m.spec).map(([k,v])=>k+"="+v).join(", ")}</td></tr>`).join("");
 }
 async function loadSaved(){
   const list=await api("/api/calculations");
-  $("#stable tbody").innerHTML=list.length?list.map(c=>`<tr><td>${c.id}</td><td>${c.created_at.replace("T"," ").slice(0,19)}</td><td class="num">${money(c.total_kop)}</td><td><button class="act sec mini" data-id="${c.id}" type="button">Відкрити</button></td></tr>`).join(""):`<tr><td colspan="4" class="muted">Збережених розрахунків ще немає</td></tr>`;
+  $("#stable tbody").innerHTML=list.length?list.map(c=>`<tr><td>${c.id}</td><td>${localDate(c.created_at)}</td><td class="num">${money(c.total_kop)}</td><td><button class="act sec mini" data-id="${c.id}" type="button">Відкрити</button></td></tr>`).join(""):`<tr><td colspan="4" class="muted">Збережених розрахунків ще немає</td></tr>`;
   $$("#stable button").forEach(b=>b.onclick=async()=>{ const c=await api("/api/calculations/"+b.dataset.id);
-    switchTab("calc"); $("#msg").innerHTML=`<p class="muted">Розрахунок №${c.id} від ${c.created_at}</p>`; renderResult(c.result); });
+    switchTab("calc"); fillRequest(c.input); $("#msg").innerHTML=`<p class="muted">Розрахунок №${c.id} від ${localDate(c.created_at)}; параметри повернуто у форму</p>`; renderResult(c.result); });
 }
 function switchTab(id){ $$("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===id)); $$("section").forEach(s=>s.classList.toggle("on",s.id===id)); }
 $$("nav button").forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
